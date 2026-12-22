@@ -13140,6 +13140,10 @@ internally by the implementation in order to render the
 spatialization effect. See the <a href="#Spatialization-panning-algorithm">Panning Algorithm</a> section for
 details of how these values are used.
 
+In the following spatialization pseudocode, `.value` on an {{AudioParam}}
+denotes its <a>computedValue</a> for the sample being rendered, taking
+its {{AudioParam/automationRate}} into account.
+
 <h3 id="azimuth-elevation">
 Azimuth and Elevation</h3>
 
@@ -13296,16 +13300,15 @@ the appropriate rate as specified by the
                 outputR = inputR + inputL * gainR;
             }
             </xmp>
-        6. Apply the distance gain and cone gain where the
-            computation of the distance is described in
-            [[#Spatialization-distance-effects|Distance
-            Effects]] and the cone gain is described in
+        6. Let <code>panner</code> be this {{PannerNode}}. Compute
+            <em>distanceGain</em> from <code>distance(panner)</code> and
+            {{PannerNode/distanceModel}} as described in
+            [[#Spatialization-distance-effects|Distance Effects]]. Apply it
+            together with the cone gain described in
             [[#Spatialization-sound-cones|Sound Cones]]:
 
             <xmp highlight="js">
-            let distance = distance();
-            let distanceGain = distanceModel(distance);
-            let totalGain = coneGain() * distanceGain();
+            const totalGain = coneGain(panner, panner.context.listener) * distanceGain;
             outputL = totalGain * outputL;
             outputR = totalGain * outputR;
             </xmp>
@@ -13407,7 +13410,7 @@ based on the panner and listener positions according to:
 function distance(panner) {
   const pannerPosition = new Vec3(panner.positionX.value, panner.positionY.value,
                                   panner.positionZ.value);
-  const listener = context.listener;
+  const listener = panner.context.listener;
   const listenerPosition =
       new Vec3(listener.positionX.value, listener.positionY.value,
                listener.positionZ.value);
@@ -13455,16 +13458,17 @@ contribution due to the cone effect, given the source (the
 {{PannerNode}}) and the listener:
 
 <xmp highlight="js" line-numbers>
-function coneGain() {
+function coneGain(source, listener) {
   const sourceOrientation =
-      new Vec3(source.orientationX, source.orientationY, source.orientationZ);
+      new Vec3(source.orientationX.value, source.orientationY.value,
+               source.orientationZ.value);
   if (sourceOrientation.magnitude == 0 ||
       ((source.coneInnerAngle == 360) && (source.coneOuterAngle == 360)))
     return 1; // no cone specified - unity gain
 
   // Normalized source-listener vector
-  const sourcePosition = new Vec3(panner.positionX.value, panner.positionY.value,
-                                  panner.positionZ.value);
+  const sourcePosition = new Vec3(source.positionX.value, source.positionY.value,
+                                  source.positionZ.value);
   const listenerPosition =
       new Vec3(listener.positionX.value, listener.positionY.value,
                listener.positionZ.value);

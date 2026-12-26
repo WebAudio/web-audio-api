@@ -11633,8 +11633,7 @@ class Bitcrusher extends AudioWorkletProcessor {
 
     constructor () {
         super();
-        this._phase = 0;
-        this._lastSampleValue = 0;
+        this._channelState = [];
     }
 
     process (inputs, outputs, parameters) {
@@ -11645,18 +11644,19 @@ class Bitcrusher extends AudioWorkletProcessor {
 
         if (bitDepth.length > 1) {
             for (let channel = 0; channel < output.length; ++channel) {
+                const state = this._channelState[channel] ??= {phase: 0, lastSampleValue: 0};
                 for (let i = 0; i < output[channel].length; ++i) {
                     let step = Math.pow(0.5, bitDepth[i]);
 
                     // Use modulo for indexing to handle the case where
                     // the length of the frequencyReduction array is 1.
-                    this._phase += frequencyReduction[i % frequencyReduction.length];
-                    if (this._phase >= 1.0) {
-                        this._phase -= 1.0;
-                        this._lastSampleValue =
+                    state.phase += frequencyReduction[i % frequencyReduction.length];
+                    if (state.phase >= 1.0) {
+                        state.phase -= 1.0;
+                        state.lastSampleValue =
                             step * Math.floor(input[channel][i] / step + 0.5);
                     }
-                    output[channel][i] = this._lastSampleValue;
+                    output[channel][i] = state.lastSampleValue;
                 }
             }
         } else {
@@ -11665,14 +11665,15 @@ class Bitcrusher extends AudioWorkletProcessor {
             // saving many operations.
             const step = Math.pow(0.5, bitDepth[0]);
             for (let channel = 0; channel < output.length; ++channel) {
+                const state = this._channelState[channel] ??= {phase: 0, lastSampleValue: 0};
                 for (let i = 0; i < output[channel].length; ++i) {
-                    this._phase += frequencyReduction[i % frequencyReduction.length];
-                    if (this._phase >= 1.0) {
-                        this._phase -= 1.0;
-                        this._lastSampleValue =
+                    state.phase += frequencyReduction[i % frequencyReduction.length];
+                    if (state.phase >= 1.0) {
+                        state.phase -= 1.0;
+                        state.lastSampleValue =
                             step * Math.floor(input[channel][i] / step + 0.5);
                     }
-                    output[channel][i] = this._lastSampleValue;
+                    output[channel][i] = state.lastSampleValue;
                 }
             }
         }

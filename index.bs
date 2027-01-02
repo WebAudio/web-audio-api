@@ -11720,7 +11720,7 @@ export default class VUMeterNode extends AudioWorkletNode {
 
         // Handles updated values from AudioWorkletProcessor
         this.port.onmessage = event => {
-            if (event.data.volume)
+            if (event.data.volume !== undefined)
                 this._volume = event.data.volume;
         }
         this.port.start();
@@ -11769,25 +11769,24 @@ registerProcessor('vumeter', class extends AudioWorkletProcessor {
         const input = inputs[0];
         // Note that the input will be down-mixed to mono; however, if no inputs are
         // connected then zero channels will be passed in.
+        let rms = 0;
         if (input.length > 0) {
             const samples = input[0];
             let sum = 0;
-            let rms = 0;
-
-            // Calculated the squared-sum.
             for (let i = 0; i < samples.length; ++i)
                 sum += samples[i] * samples[i];
-
-            // Calculate the RMS level and update the volume.
             rms = Math.sqrt(sum / samples.length);
-            this._volume = Math.max(rms, this._volume * SMOOTHING_FACTOR);
+        }
 
-            // Update and sync the volume property with the main thread.
-            this._nextUpdateFrame -= samples.length;
-            if (this._nextUpdateFrame < 0) {
-                this._nextUpdateFrame += this.intervalInFrames;
-                this.port.postMessage({volume: this._volume});
-            }
+        // Smooth the level even when the input is disconnected.
+        this._volume = Math.max(rms, this._volume * SMOOTHING_FACTOR);
+
+        // Update and sync the volume property with the main thread.
+        const finished = input.length === 0 && this._volume < MINIMUM_VALUE;
+        this._nextUpdateFrame -= renderQuantumSize;
+        if (this._nextUpdateFrame < 0 || finished) {
+            this._nextUpdateFrame += this.intervalInFrames;
+            this.port.postMessage({volume: finished ? 0 : this._volume});
         }
 
         // Keep on processing if the volume is above a threshold, so that
